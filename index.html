@@ -275,6 +275,14 @@
             </select>
 
             <select
+              id="entity-filter"
+              aria-label="تصفية حسب الكيان"
+              class="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="all">كل الكيانات</option>
+            </select>
+
+            <select
               id="sort-select"
               aria-label="ترتيب العملاء"
               class="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -342,6 +350,7 @@
                 <th class="px-3.5 py-3 w-10 text-center">#</th>
                 <th class="px-3.5 py-3">رقم الملف</th>
                 <th class="px-3.5 py-3">الاسم</th>
+                <th class="px-3.5 py-3 text-center">الحالة</th>
                 <th class="px-3.5 py-3">الكيان الخاضع له</th>
                 <th class="px-3.5 py-3">رقم الموبايل</th>
                 <th class="px-3.5 py-3">الرقم القومي</th>
@@ -407,6 +416,19 @@
             <div>
               <label for="field-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">الاسم <span class="text-rose-500">*</span></label>
               <input id="field-name" type="text" required placeholder="مثال: شركة النور للتجارة" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">الحالة</span>
+              <div class="flex gap-2">
+                <label class="flex-1 cursor-pointer">
+                  <input type="radio" name="field-status" value="نشط" class="peer sr-only" checked />
+                  <span class="block text-center rounded-xl border-2 px-3 py-2 text-sm font-bold border-emerald-600 text-emerald-700 dark:text-emerald-400 peer-checked:bg-emerald-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400">نشط</span>
+                </label>
+                <label class="flex-1 cursor-pointer">
+                  <input type="radio" name="field-status" value="حفظ" class="peer sr-only" />
+                  <span class="block text-center rounded-xl border-2 px-3 py-2 text-sm font-bold border-rose-600 text-rose-700 dark:text-rose-400 peer-checked:bg-rose-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-rose-400">حفظ</span>
+                </label>
+              </div>
             </div>
             <div>
               <label for="field-entityType" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">الكيان الخاضع له</label>
@@ -709,9 +731,11 @@
       function getFilteredClients() {
         const query = document.getElementById('search-input').value.trim().toLowerCase();
         const office = document.getElementById('office-filter').value;
+        const entity = document.getElementById('entity-filter').value;
         const sortBy = document.getElementById('sort-select').value || 'name-asc';
         const filtered = clients.filter(c => {
           if (office !== 'all' && (c.taxOffice || '').trim() !== office) return false;
+          if (entity !== 'all' && (c.entityType || '').trim() !== entity) return false;
           if (!query) return true;
           const haystack = [
             c.fileNumber,
@@ -754,6 +778,15 @@
           offices.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
         select.value = offices.includes(currentVal) ? currentVal : 'all';
         datalist.innerHTML = offices.map(o => `<option value="${escapeHtml(o)}"></option>`).join('');
+
+        const entitySelect = document.getElementById('entity-filter');
+        const currentEntity = entitySelect.value;
+        const entities = Array.from(new Set(
+          clients.map(c => (c.entityType || '').trim()).filter(Boolean)
+        )).sort((a, b) => a.localeCompare(b, 'ar'));
+        entitySelect.innerHTML = '<option value="all">كل الكيانات</option>' +
+          entities.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        entitySelect.value = entities.includes(currentEntity) ? currentEntity : 'all';
       }
 
       function updateStats() {
@@ -805,6 +838,11 @@
         `;
       }
 
+      function renderStatus(status) {
+        const archived = status === 'حفظ';
+        return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold text-white whitespace-nowrap ${archived ? 'bg-rose-600' : 'bg-emerald-600'}">${archived ? 'حفظ' : 'نشط'}</span>`;
+      }
+
       function renderTable(list) {
         const tbody = document.getElementById('clients-tbody');
         const emptyEl = document.getElementById('empty-state-table');
@@ -822,6 +860,7 @@
               <div class="font-bold text-slate-900 dark:text-white text-sm">${escapeHtml(c.name)}</div>
               ${c.notes ? `<div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate max-w-[200px]" title="${escapeHtml(c.notes)}">${escapeHtml(c.notes)}</div>` : ''}
             </td>
+            <td class="px-3.5 py-3 text-center">${renderStatus(c.status)}</td>
             <td class="px-3.5 py-3 min-w-[130px]">
               ${c.entityType ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 text-xs font-semibold">${escapeHtml(c.entityType)}</span>` : '<span class="text-slate-300 dark:text-slate-600">—</span>'}
             </td>
@@ -865,6 +904,7 @@
               <div class="min-w-0">
                 <h3 class="font-extrabold text-slate-900 dark:text-white text-base leading-snug">${escapeHtml(c.name)}</h3>
                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  ${renderStatus(c.status)}
                   ${c.fileNumber ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-xs font-semibold mono-ltr">ملف: ${escapeHtml(c.fileNumber)}</span>` : ''}
                   ${c.taxOffice ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">${escapeHtml(c.taxOffice)}</span>` : ''}
                 </div>
@@ -981,6 +1021,8 @@
         document.getElementById('field-invoiceGmail').value = client ? (client.invoiceGmail || '') : '';
         document.getElementById('field-invoiceGmailPassword').value = client ? (client.invoiceGmailPassword || '') : '';
         document.getElementById('field-notes').value = client ? (client.notes || '') : '';
+        const status = client && client.status === 'حفظ' ? 'حفظ' : 'نشط';
+        document.querySelector(`input[name="field-status"][value="${status}"]`).checked = true;
         document.getElementById('client-modal-title').textContent = client ? 'تعديل بيانات العميل' : 'إضافة عميل جديد';
         document.getElementById('client-modal').classList.remove('hidden');
         document.getElementById('field-name').focus();
@@ -1021,13 +1063,13 @@
           'رقم الملف', 'الاسم', 'الكيان الخاضع له', 'رقم الموبايل', 'الرقم القومي',
           'القانون الخاضع له', 'المأمورية', 'رقم التسجيل الضريبي', 'اسم المستخدم',
           'باسوورد الضرائب', 'الجيميل', 'باسوورد الجيميل', 'جيميل الفاتورة',
-          'باسوورد جيميل الفاتورة', 'ملاحظات'
+          'باسوورد جيميل الفاتورة', 'ملاحظات', 'الحالة'
         ];
         const rows = clients.map(c => [
           c.fileNumber, c.name, c.entityType, c.phone, c.nationalId,
           c.lawType, c.taxOffice, c.taxReg, c.taxUsername,
           c.taxPassword, c.gmail, c.gmailPassword, c.invoiceGmail,
-          c.invoiceGmailPassword, c.notes
+          c.invoiceGmailPassword, c.notes, c.status || 'نشط'
         ].map(csvCell).join(','));
 
         const csvContent = '\uFEFF' + [headers.map(csvCell).join(','), ...rows].join('\n');
@@ -1080,6 +1122,7 @@
                   invoiceGmail: String(item.invoiceGmail || ''),
                   invoiceGmailPassword: String(item.invoiceGmailPassword || ''),
                   notes: String(item.notes || ''),
+                  status: item.status === 'حفظ' ? 'حفظ' : 'نشط',
                   updatedAt: new Date().toISOString()
                 });
               });
@@ -1169,6 +1212,7 @@
 
       document.getElementById('search-input').addEventListener('input', renderAll);
       document.getElementById('office-filter').addEventListener('change', renderAll);
+      document.getElementById('entity-filter').addEventListener('change', renderAll);
       document.getElementById('sort-select').addEventListener('change', renderAll);
 
       document.getElementById('toggle-all-pw-btn').addEventListener('click', () => {
@@ -1215,6 +1259,7 @@
           invoiceGmail: document.getElementById('field-invoiceGmail').value.trim(),
           invoiceGmailPassword: document.getElementById('field-invoiceGmailPassword').value,
           notes: document.getElementById('field-notes').value.trim(),
+          status: document.querySelector('input[name="field-status"]:checked').value,
           updatedAt: new Date().toISOString()
         };
 
@@ -1293,16 +1338,14 @@
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          closeClientModal();
           closeDeleteModal();
           closeSettingsModal();
         }
       });
 
-      ['client-modal', 'delete-modal', 'settings-modal'].forEach(modalId => {
+      ['delete-modal', 'settings-modal'].forEach(modalId => {
         document.getElementById(modalId).addEventListener('click', (e) => {
           if (e.target.id === modalId) {
-            if (modalId === 'client-modal') closeClientModal();
             if (modalId === 'delete-modal') closeDeleteModal();
             if (modalId === 'settings-modal') closeSettingsModal();
           }
