@@ -79,12 +79,12 @@
 
       <form id="login-form" class="space-y-4">
         <div>
-          <label for="login-email" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">البريد الإلكتروني</label>
+          <label for="login-username" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">اسم المستخدم</label>
           <input
-            id="login-email"
-            type="email"
-            autocomplete="email"
-            placeholder="name@example.com"
+            id="login-username"
+            type="text"
+            autocomplete="username"
+            placeholder="Admin"
             class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm mono-ltr text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
             required
           />
@@ -127,7 +127,7 @@
       </form>
 
       <p class="mt-5 text-center text-[11px] text-slate-400 dark:text-slate-500">
-        استخدم الإيميل والباسوورد اللي أضفتهم في Firebase Authentication
+        أدخل اسم المستخدم وكلمة المرور للوصول إلى قاعدة البيانات المتزامنة
       </p>
     </div>
   </div>
@@ -674,7 +674,8 @@
         document.getElementById('loading-view').classList.add('hidden');
         document.getElementById('login-view').classList.add('hidden');
         document.getElementById('app-view').classList.remove('hidden');
-        document.getElementById('header-email').textContent = user ? (user.email || '') : '';
+        const displayName = user && user.email ? (user.email.toLowerCase() === 'admin@clints.app' ? 'Admin' : user.email) : '';
+        document.getElementById('header-email').textContent = displayName;
         updateViewButtons();
         startRealtimeSync();
       }
@@ -1121,7 +1122,8 @@
 
       document.getElementById('login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const email = document.getElementById('login-email').value.trim();
+        const rawUser = document.getElementById('login-username').value.trim();
+        const email = rawUser.includes('@') ? rawUser : `${rawUser.toLowerCase()}@clints.app`;
         const password = document.getElementById('login-password').value;
         const errEl = document.getElementById('login-error');
         const btn = document.getElementById('login-submit-btn');
@@ -1139,11 +1141,13 @@
           await fbAuth.signInWithEmailAndPassword(email, password);
           showToast('تم تسجيل الدخول بنجاح');
         } catch (err) {
-          let msg = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+          let msg = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
           if (err && err.code === 'auth/too-many-requests') {
             msg = 'محاولات كثيرة خاطئة — حاولي بعد قليل.';
           } else if (err && err.code === 'auth/network-request-failed') {
             msg = 'تأكد من اتصال الإنترنت.';
+          } else if (err && err.code === 'auth/unauthorized-domain') {
+            msg = 'الدومين غير مصرح به في Firebase — ضيفي gmuhn1958-bit.github.io في Authorized domains.';
           }
           errEl.textContent = msg;
           errEl.classList.remove('hidden');
